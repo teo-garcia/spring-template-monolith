@@ -55,10 +55,80 @@ class TasksControllerTest {
     for (String body : new String[] {"{\"title\":123}", "{\"title\":\"ok\",\"unexpected\":1}"}) {
       mockMvc
           .perform(post("/api/v1/tasks").contentType(MediaType.APPLICATION_JSON).content(body))
-          .andExpect(status().isBadRequest())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(jsonPath("$.success").value(false))
-          .andExpect(jsonPath("$.error").value("BadRequestError"));
+          .andExpect(jsonPath("$.error").value("ValidationError"));
     }
+  }
+
+  @Test
+  void updateRejectsABlankTitle() throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/v1/tasks/any")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"  \"}"))
+        .andExpect(status().isUnprocessableContent());
+  }
+
+  @Test
+  void invalidQueriesAndContentReturnTheErrorEnvelope() throws Exception {
+    for (String query :
+        new String[] {"page=0", "page=abc", "pageSize=0", "pageSize=101", "status=nope"}) {
+      mockMvc
+          .perform(get("/api/v1/tasks?" + query))
+          .andExpect(status().isUnprocessableContent())
+          .andExpect(jsonPath("$.error").value("ValidationError"));
+    }
+    mockMvc
+        .perform(post("/api/v1/tasks").contentType(MediaType.TEXT_PLAIN).content("title=a"))
+        .andExpect(status().isUnsupportedMediaType())
+        .andExpect(jsonPath("$.success").value(false));
+    mockMvc
+        .perform(delete("/api/v1/tasks"))
+        .andExpect(status().isMethodNotAllowed())
+        .andExpect(jsonPath("$.success").value(false));
+    mockMvc
+        .perform(
+            post("/api/v1/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"a\\u0000b\"}"))
+        .andExpect(status().isUnprocessableContent());
+  }
+
+  @Test
+  void replacesAnInvalidRequestId() throws Exception {
+    mockMvc
+        .perform(get("/health/live").header("X-Request-ID", "bad id <script>"))
+        .andExpect(
+            header().string("X-Request-ID", org.hamcrest.Matchers.matchesPattern("[\\w.-]{36}")));
+  }
+
+  @Test
+  void patchDistinguishesAbsentFromNullDescription() throws Exception {
+    String created =
+        mockMvc
+            .perform(
+                post("/api/v1/tasks")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"Patch\",\"description\":\"kept\"}"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(created, "$.data.id");
+    mockMvc
+        .perform(
+            patch("/api/v1/tasks/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Renamed\"}"))
+        .andExpect(jsonPath("$.data.description").value("kept"));
+    mockMvc
+        .perform(
+            patch("/api/v1/tasks/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\":null}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.description").value(org.hamcrest.Matchers.nullValue()));
   }
 
   @Test

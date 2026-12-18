@@ -81,10 +81,7 @@ class TasksServiceTest {
     when(repository.findActiveById(stored.getId())).thenReturn(Optional.of(stored));
     when(repository.saveAndFlush(stored)).thenReturn(stored);
 
-    var response =
-        service.update(
-            stored.getId(),
-            new UpdateTaskRequest(null, "New description", TaskStatus.COMPLETED, null));
+    var response = service.update(stored.getId(), updateRequest());
 
     assertThat(stored.getTitle()).isEqualTo("Original");
     assertThat(stored.getDescription()).isEqualTo("New description");
@@ -107,5 +104,12 @@ class TasksServiceTest {
 
   private static Task task(String id, String title, TaskStatus status, int priority) {
     return new Task(id, title, null, status, priority);
+  }
+
+  private static UpdateTaskRequest updateRequest() {
+    UpdateTaskRequest request = new UpdateTaskRequest();
+    request.setDescription("New description");
+    request.setStatus(TaskStatus.COMPLETED);
+    return request;
   }
 }

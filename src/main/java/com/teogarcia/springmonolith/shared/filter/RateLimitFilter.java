@@ -32,6 +32,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
   private final AppProperties props;
   private final ObjectMapper mapper;
   private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
+  private final AtomicLong nextSweep = new AtomicLong();
 
   public RateLimitFilter(AppProperties props, ObjectMapper mapper) {
     this.props = props;
@@ -47,9 +48,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
       return;
     }
-    String key = request.getRemoteAddr();
-    Window window = windows.computeIfAbsent(key, k -> new Window());
+    String key = ClientAddress.resolve(request, props.trustProxyHops());
     long nowSeconds = Instant.now().getEpochSecond();
+    removeExpiredWindows(nowSeconds);
+    Window window = windows.computeIfAbsent(key, k -> new Window());
     long windowStart = window.start.get();
     if (nowSeconds - windowStart >= props.throttleTtl()) {
       window.start.set(nowSeconds);
@@ -60,11 +62,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     response.setHeader("X-RateLimit-Limit", String.valueOf(props.throttleLimit()));
     response.setHeader(
         "X-RateLimit-Remaining", String.valueOf(Math.max(0, props.throttleLimit() - count)));
-    response.setHeader("X-RateLimit-Reset", String.valueOf(windowStart + props.throttleTtl()));
+    long resetAt = windowStart + props.throttleTtl();
+    response.setHeader("X-RateLimit-Reset", String.valueOf(resetAt));
     if (count <= props.throttleLimit()) {
       chain.doFilter(request, response);
     } else {
       response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+      response.setHeader("Retry-After", String.valueOf(Math.max(1, resetAt - nowSeconds)));
       response.setContentType(MediaType.APPLICATION_JSON_VALUE);
       String requestId = (String) request.getAttribute(RequestIdFilter.ATTR);
       Map<String, Object> body =
@@ -87,6 +91,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
               requestId != null ? Map.of("requestId", requestId) : Map.of());
       response.getWriter().write(mapper.writeValueAsString(body));
     }
+  }
+
+  /** Once per window, forgets idle clients so that the map cannot grow without bound. */
+  void removeExpiredWindows(long nowSeconds) {
+    long due = nextSweep.get();
+    if (nowSeconds >= due && nextSweep.compareAndSet(due, nowSeconds + props.throttleTtl())) {
+      windows.values().removeIf(window -> nowSeconds - window.start.get() >= props.throttleTtl());
+    }
+  }
+
+  int trackedClients() {
+    return windows.size();
   }
 
   private boolean shouldSkip(String path) {
