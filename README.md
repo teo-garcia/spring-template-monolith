@@ -92,6 +92,23 @@ Success envelope: `{success, statusCode, timestamp, path, method, data, meta{req
 Error envelope: `{success:false, statusCode, timestamp, path, method, message, error, errors, meta{requestId}}`
 Paginated: `{data, meta:{total, page, pageSize}}`
 
+Errors: invalid input is `422` (bad body fields, wrong JSON types, unknown fields,
+null characters, `page` below 1, `pageSize` outside 1-100, bad `status`); broken
+JSON is `400`; wrong content type is `415`; wrong method is `405`; unknown or
+malformed ids are `404`. Responses never contain SQL, driver, or stack-trace text;
+unexpected errors return a generic `500` and the detail stays in the logs.
+`PATCH` leaves omitted fields unchanged; `"description": null` clears it.
+
+Rate limiting keys on the socket address and ignores `X-Forwarded-For` unless
+`TRUST_PROXY_HOPS` is set. `1` (as in `docker-compose.prod.yml`) uses the entry the
+bundled nginx appended; `N` uses the Nth entry from the right. Limited responses are
+`429` with `X-RateLimit-*` and `Retry-After`. An incoming `X-Request-ID` is kept only
+when it matches `[A-Za-z0-9._-]{1,128}`.
+
+Outages: with Redis down the API keeps working and `/health/ready` returns `503`.
+With the database down `/health/ready` returns `503` and requests return `503`
+within about 3 seconds (`connection-timeout`); both recover without a restart.
+
 ---
 
 ## Migration Safety

@@ -33,4 +33,25 @@ class MetricsInterceptorTest {
     assertThat(registry.find("http_requests_total").tag("route", "/api/v1/tasks/123").counter())
         .isNull();
   }
+
+  @Test
+  void countsUnmatchedPathsUnderOneRoute() {
+    SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    MetricsInterceptor interceptor = new MetricsInterceptor(registry);
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/scan/1");
+    request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/**");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    response.setStatus(404);
+
+    interceptor.afterCompletion(request, response, new Object(), null);
+
+    assertThat(
+            registry
+                .get("http_requests_total")
+                .tag("route", "unmatched")
+                .tag("status", "404")
+                .counter()
+                .count())
+        .isEqualTo(1.0);
+  }
 }

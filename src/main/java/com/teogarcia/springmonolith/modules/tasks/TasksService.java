@@ -71,7 +71,7 @@ public class TasksService {
             .findActiveById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
     if (req.title() != null) task.setTitle(req.title());
-    if (req.description() != null) task.setDescription(req.description());
+    if (req.descriptionSent()) task.setDescription(req.description());
     if (req.status() != null) task.setStatus(req.status());
     if (req.priority() != null) task.setPriority(req.priority());
     task = repository.saveAndFlush(task);

@@ -26,7 +26,8 @@ spring:
     hikari:
       maximum-pool-size: ${DATABASE_POOL_MAX:10}
       minimum-idle: 2
-      connection-timeout: 30000
+      connection-timeout: 3000
+      validation-timeout: 2000
       idle-timeout: 600000
       max-lifetime: 1800000
   jpa:
@@ -45,7 +46,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
-      timeout: 2000
+      timeout: 1s
+      connect-timeout: 1s
       lettuce:
         pool:
           max-active: 8
@@ -65,6 +67,7 @@ app:
   cors-origin: ${CORS_ORIGIN:http://localhost:3000}
   throttle-ttl: ${THROTTLE_TTL:60}
   throttle-limit: ${THROTTLE_LIMIT:100}
+  trust-proxy-hops: ${TRUST_PROXY_HOPS:0}
   metrics-enabled: ${METRICS_ENABLED:true}
   log-level: ${LOG_LEVEL:info}
   otel-service-name: ${OTEL_SERVICE_NAME:spring-template-monolith}

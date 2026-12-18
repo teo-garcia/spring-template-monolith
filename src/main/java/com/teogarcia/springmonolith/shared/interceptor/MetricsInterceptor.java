@@ -25,7 +25,11 @@ public class MetricsInterceptor implements HandlerInterceptor {
   public void afterCompletion(
       HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
     Object matchedPattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-    String route = matchedPattern == null ? "UNKNOWN" : matchedPattern.toString();
+    // The static resource handler matches every path as "/**"; never use it as a label.
+    String route =
+        matchedPattern == null || "/**".equals(matchedPattern.toString())
+            ? "unmatched"
+            : matchedPattern.toString();
     Counter.builder("http_requests_total")
         .tag("method", request.getMethod())
         .tag("route", route)

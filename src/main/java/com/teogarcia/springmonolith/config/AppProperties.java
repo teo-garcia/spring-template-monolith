@@ -22,6 +22,7 @@ public record AppProperties(
     @NotBlank String corsOrigin,
     @Min(1) int throttleTtl,
     @Min(1) int throttleLimit,
+    @Min(0) int trustProxyHops,
     boolean metricsEnabled,
     @NotBlank String logLevel,
     @NotBlank String otelServiceName) {}

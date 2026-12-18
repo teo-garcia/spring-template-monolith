@@ -27,6 +27,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 @RestController
 @RequestMapping("${app.api-prefix:/api/v1}/tasks")
@@ -50,12 +52,9 @@ public class TasksController {
               schema = @Schema(implementation = PaginatedTasksSuccessEnvelope.class)))
   public PaginatedTasksResponse list(
       @RequestParam(required = false) TaskStatus status,
-      @RequestParam(required = false) Integer priority,
-      @RequestParam(defaultValue = "1") int page,
-      @RequestParam(defaultValue = "20") int pageSize) {
-    if (page < 1) page = 1;
-    if (pageSize < 1) pageSize = 20;
-    if (pageSize > 100) pageSize = 100;
+      @RequestParam(required = false) @Min(0) @Max(10) Integer priority,
+      @RequestParam(defaultValue = "1") @Min(1) int page,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize) {
     return service.findAll(status, priority, page, pageSize);
   }
 

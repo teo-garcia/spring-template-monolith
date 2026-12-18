@@ -36,6 +36,7 @@ services:
       PORT: ${PORT:-3000}
       DATABASE_URL: jdbc:postgresql://db:5432/${DATABASE_NAME:-spring_monolith}
       REDIS_HOST: redis
+      TRUST_PROXY_HOPS: 1
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       OTEL_ENABLED: ${OTEL_ENABLED:-false}
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://otel-collector:4318/v1/traces}

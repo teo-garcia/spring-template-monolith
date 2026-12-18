@@ -6,13 +6,21 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -20,6 +28,7 @@ import com.teogarcia.springmonolith.shared.filter.RequestIdFilter;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import tools.jackson.databind.DatabindException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -48,11 +57,81 @@ public class GlobalExceptionHandler {
         request, HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), "ValidationError", null);
   }
 
+  /** Broken JSON is a 400; well-formed JSON of the wrong shape or type is a 422. */
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ErrorEnvelope> handleNotReadable(
       HttpMessageNotReadableException ex, HttpServletRequest request) {
+    if (ex.getCause() instanceof DatabindException) {
+      return build(
+          request,
+          HttpStatus.UNPROCESSABLE_CONTENT,
+          "Invalid request body",
+          "ValidationError",
+          null);
+    }
     return build(
         request, HttpStatus.BAD_REQUEST, "Malformed request body", "BadRequestError", null);
+  }
+
+  @ExceptionHandler({
+    MethodArgumentTypeMismatchException.class,
+    MissingServletRequestParameterException.class
+  })
+  public ResponseEntity<ErrorEnvelope> handleBadParameter(
+      Exception ex, HttpServletRequest request) {
+    return build(
+        request,
+        HttpStatus.UNPROCESSABLE_CONTENT,
+        "Invalid query parameter",
+        "ValidationError",
+        null);
+  }
+
+  @ExceptionHandler(HandlerMethodValidationException.class)
+  public ResponseEntity<ErrorEnvelope> handleParameterValidation(
+      HandlerMethodValidationException ex, HttpServletRequest request) {
+    return build(
+        request,
+        HttpStatus.UNPROCESSABLE_CONTENT,
+        "Invalid query parameter",
+        "ValidationError",
+        null);
+  }
+
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  public ResponseEntity<ErrorEnvelope> handleMethodNotSupported(
+      HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+    ResponseEntity<ErrorEnvelope> response =
+        build(request, HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed", "HttpError", null);
+    String[] allowed = ex.getSupportedMethods();
+    if (allowed == null) {
+      return response;
+    }
+    return ResponseEntity.status(response.getStatusCode())
+        .header(HttpHeaders.ALLOW, String.join(", ", allowed))
+        .body(response.getBody());
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<ErrorEnvelope> handleMediaTypeNotSupported(
+      HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+    return build(
+        request, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type", "HttpError", null);
+  }
+
+  /** The database is unreachable or out of connections: tell the client to retry. */
+  @ExceptionHandler({
+    DataAccessResourceFailureException.class,
+    CannotCreateTransactionException.class
+  })
+  public ResponseEntity<ErrorEnvelope> handleUnavailable(Exception ex, HttpServletRequest request) {
+    log.error("Database unavailable: {}", ex.getMessage());
+    return build(
+        request,
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "Service unavailable",
+        "ServiceUnavailableError",
+        null);
   }
 
   @ExceptionHandler(ResponseStatusException.class)
@@ -141,6 +220,7 @@ public class GlobalExceptionHandler {
       case NOT_FOUND -> "NotFoundError";
       case CONFLICT -> "ConflictError";
       case TOO_MANY_REQUESTS -> "RateLimitError";
+      case SERVICE_UNAVAILABLE -> "ServiceUnavailableError";
       default -> "HttpError";
     };
   }
