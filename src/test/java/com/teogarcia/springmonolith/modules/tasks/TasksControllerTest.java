@@ -51,6 +51,17 @@ class TasksControllerTest {
   }
 
   @Test
+  void createRejectsCoercedAndUnknownInput() throws Exception {
+    for (String body : new String[] {"{\"title\":123}", "{\"title\":\"ok\",\"unexpected\":1}"}) {
+      mockMvc
+          .perform(post("/api/v1/tasks").contentType(MediaType.APPLICATION_JSON).content(body))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.success").value(false))
+          .andExpect(jsonPath("$.error").value("BadRequestError"));
+    }
+  }
+
+  @Test
   void createAndListTasks() throws Exception {
     String body =
         """
