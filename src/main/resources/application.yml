@@ -12,6 +12,10 @@ spring:
     banner-mode: off
   application:
     name: ${APP_NAME:spring-template-monolith}
+  jackson:
+    # Reject unknown fields instead of ignoring them.
+    deserialization:
+      fail-on-unknown-properties: true
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:10s}
   datasource:
