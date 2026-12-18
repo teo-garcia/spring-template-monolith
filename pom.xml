@@ -13,7 +13,7 @@
 
     <groupId>com.teogarcia</groupId>
     <artifactId>spring-template-monolith</artifactId>
-    <version>0.0.0</version>
+    <version>0.1.0</version>
     <name>spring-template-monolith</name>
     <description>Production-ready Spring Boot monolith — portfolio parity with Nest/FastAPI/Django/Adonis</description>
     <packaging>jar</packaging>
