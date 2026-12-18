@@ -88,7 +88,7 @@ jobs:
           THROTTLE_LIMIT: "200"
           TRUST_PROXY_HOPS: "1"
         run: |
-          java --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow -jar target/spring-template-monolith-0.0.0.jar > "$RUNNER_TEMP/backend-conformance.log" 2>&1 &
+          java --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow -jar target/*.jar > "$RUNNER_TEMP/backend-conformance.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/backend-conformance.pid"
 
       - name: Shared backend conformance
