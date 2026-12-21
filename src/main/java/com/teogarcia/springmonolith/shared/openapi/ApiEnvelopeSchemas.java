@@ -6,6 +6,7 @@ import com.teogarcia.springmonolith.modules.tasks.dto.PaginatedTasksResponse;
 import com.teogarcia.springmonolith.modules.tasks.dto.TaskResponse;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 
 /** OpenAPI-only types describing the success envelopes emitted by TransformInterceptor. */
 public final class ApiEnvelopeSchemas {
@@ -17,21 +18,21 @@ public final class ApiEnvelopeSchemas {
 
   @Schema(name = "TaskSuccessEnvelope")
   public record TaskSuccessEnvelope(
-      boolean success,
-      int statusCode,
-      Instant timestamp,
-      String path,
-      String method,
-      TaskResponse data,
-      SuccessMeta meta) {}
+      @Schema(requiredMode = RequiredMode.REQUIRED) boolean success,
+      @Schema(requiredMode = RequiredMode.REQUIRED) int statusCode,
+      @Schema(requiredMode = RequiredMode.REQUIRED) Instant timestamp,
+      @Schema(requiredMode = RequiredMode.REQUIRED) String path,
+      @Schema(requiredMode = RequiredMode.REQUIRED) String method,
+      @Schema(requiredMode = RequiredMode.REQUIRED) TaskResponse data,
+      @Schema(requiredMode = RequiredMode.REQUIRED) SuccessMeta meta) {}
 
   @Schema(name = "PaginatedTasksSuccessEnvelope")
   public record PaginatedTasksSuccessEnvelope(
-      boolean success,
-      int statusCode,
-      Instant timestamp,
-      String path,
-      String method,
-      PaginatedTasksResponse data,
-      SuccessMeta meta) {}
+      @Schema(requiredMode = RequiredMode.REQUIRED) boolean success,
+      @Schema(requiredMode = RequiredMode.REQUIRED) int statusCode,
+      @Schema(requiredMode = RequiredMode.REQUIRED) Instant timestamp,
+      @Schema(requiredMode = RequiredMode.REQUIRED) String path,
+      @Schema(requiredMode = RequiredMode.REQUIRED) String method,
+      @Schema(requiredMode = RequiredMode.REQUIRED) PaginatedTasksResponse data,
+      @Schema(requiredMode = RequiredMode.REQUIRED) SuccessMeta meta) {}
 }

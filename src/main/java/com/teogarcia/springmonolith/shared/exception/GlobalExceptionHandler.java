@@ -1,8 +1,12 @@
 package com.teogarcia.springmonolith.shared.exception;
 
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +33,10 @@ import com.teogarcia.springmonolith.shared.filter.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.InvalidNullException;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -38,64 +46,70 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ErrorEnvelope> handleValidation(
       MethodArgumentNotValidException ex, HttpServletRequest request) {
-    Map<String, Object> fieldErrors = new HashMap<>();
+    Map<String, List<String>> fieldErrors = new LinkedHashMap<>();
     ex.getBindingResult()
         .getFieldErrors()
-        .forEach(fe -> fieldErrors.put(fe.getField(), fe.getDefaultMessage()));
-    return build(
-        request,
-        HttpStatus.UNPROCESSABLE_CONTENT,
-        "Validation failed",
-        "ValidationError",
-        fieldErrors);
+        .forEach(fe -> add(fieldErrors, fe.getField(), fe.getDefaultMessage()));
+    return validation(request, "Validation failed", fieldErrors);
   }
 
   @ExceptionHandler(ConstraintViolationException.class)
   public ResponseEntity<ErrorEnvelope> handleConstraint(
       ConstraintViolationException ex, HttpServletRequest request) {
-    return build(
-        request, HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), "ValidationError", null);
+    Map<String, List<String>> fieldErrors = new LinkedHashMap<>();
+    ex.getConstraintViolations()
+        .forEach(
+            violation -> {
+              String path = violation.getPropertyPath().toString();
+              add(fieldErrors, path.substring(path.lastIndexOf('.') + 1), violation.getMessage());
+            });
+    return validation(request, "Validation failed", fieldErrors);
   }
 
   /** Broken JSON is a 400; well-formed JSON of the wrong shape or type is a 422. */
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ErrorEnvelope> handleNotReadable(
       HttpMessageNotReadableException ex, HttpServletRequest request) {
-    if (ex.getCause() instanceof DatabindException) {
-      return build(
-          request,
-          HttpStatus.UNPROCESSABLE_CONTENT,
-          "Invalid request body",
-          "ValidationError",
-          null);
+    if (ex.getCause() instanceof DatabindException cause) {
+      Map<String, List<String>> fieldErrors = new LinkedHashMap<>();
+      add(fieldErrors, bodyField(cause), bodyMessage(cause));
+      return validation(request, "Invalid request body", fieldErrors);
     }
     return build(
         request, HttpStatus.BAD_REQUEST, "Malformed request body", "BadRequestError", null);
   }
 
-  @ExceptionHandler({
-    MethodArgumentTypeMismatchException.class,
-    MissingServletRequestParameterException.class
-  })
-  public ResponseEntity<ErrorEnvelope> handleBadParameter(
-      Exception ex, HttpServletRequest request) {
-    return build(
-        request,
-        HttpStatus.UNPROCESSABLE_CONTENT,
-        "Invalid query parameter",
-        "ValidationError",
-        null);
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ErrorEnvelope> handleTypeMismatch(
+      MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+    Class<?> type = ex.getRequiredType();
+    String message =
+        type != null && type.isEnum()
+            ? "must be one of " + enumValues(type)
+            : "must be a valid " + (type == null ? "value" : type.getSimpleName().toLowerCase());
+    return validation(request, "Invalid query parameter", Map.of(ex.getName(), List.of(message)));
+  }
+
+  @ExceptionHandler(MissingServletRequestParameterException.class)
+  public ResponseEntity<ErrorEnvelope> handleMissingParameter(
+      MissingServletRequestParameterException ex, HttpServletRequest request) {
+    return validation(
+        request, "Invalid query parameter", Map.of(ex.getParameterName(), List.of("is required")));
   }
 
   @ExceptionHandler(HandlerMethodValidationException.class)
   public ResponseEntity<ErrorEnvelope> handleParameterValidation(
       HandlerMethodValidationException ex, HttpServletRequest request) {
-    return build(
-        request,
-        HttpStatus.UNPROCESSABLE_CONTENT,
-        "Invalid query parameter",
-        "ValidationError",
-        null);
+    Map<String, List<String>> fieldErrors = new LinkedHashMap<>();
+    ex.getParameterValidationResults()
+        .forEach(
+            result -> {
+              String name = result.getMethodParameter().getParameterName();
+              result
+                  .getResolvableErrors()
+                  .forEach(error -> add(fieldErrors, name, error.getDefaultMessage()));
+            });
+    return validation(request, "Invalid query parameter", fieldErrors);
   }
 
   @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -188,7 +202,7 @@ public class GlobalExceptionHandler {
       HttpStatus status,
       String message,
       String error,
-      Map<String, Object> errors) {
+      Map<String, List<String>> errors) {
     String requestId = (String) request.getAttribute(RequestIdFilter.ATTR);
     Map<String, String> meta = requestId != null ? Map.of("requestId", requestId) : null;
     String query = request.getQueryString();
@@ -210,6 +224,53 @@ public class GlobalExceptionHandler {
       log.debug("{} {} {} - {}", request.getMethod(), path, status.value(), message);
     }
     return ResponseEntity.status(status).body(body);
+  }
+
+  private ResponseEntity<ErrorEnvelope> validation(
+      HttpServletRequest request, String message, Map<String, List<String>> errors) {
+    return build(request, HttpStatus.UNPROCESSABLE_CONTENT, message, "ValidationError", errors);
+  }
+
+  private static void add(Map<String, List<String>> errors, String field, String message) {
+    errors.computeIfAbsent(field, key -> new ArrayList<>()).add(message);
+  }
+
+  /** The JSON path of the failing value, dotted; "body" when the body itself is wrong. */
+  private static String bodyField(DatabindException cause) {
+    String path =
+        cause.getPath().stream()
+            .map(
+                reference ->
+                    reference.getPropertyName() != null
+                        ? reference.getPropertyName()
+                        : String.valueOf(reference.getIndex()))
+            .collect(Collectors.joining("."));
+    return path.isEmpty() ? "body" : path;
+  }
+
+  /** A sentence for the client; it never repeats the raw value that was sent. */
+  private static String bodyMessage(DatabindException cause) {
+    if (cause instanceof UnrecognizedPropertyException) {
+      return "is not an allowed field";
+    }
+    if (cause instanceof InvalidNullException) {
+      return "must not be null";
+    }
+    if (cause instanceof InvalidFormatException format
+        && format.getTargetType() != null
+        && format.getTargetType().isEnum()) {
+      return "must be one of " + enumValues(format.getTargetType());
+    }
+    if (cause instanceof MismatchedInputException mismatch && mismatch.getPath().isEmpty()) {
+      return "must be a JSON object";
+    }
+    return "has the wrong type";
+  }
+
+  private static String enumValues(Class<?> type) {
+    return Arrays.stream(type.getEnumConstants())
+        .map(constant -> ((Enum<?>) constant).name())
+        .collect(Collectors.joining(", "));
   }
 
   private String toErrorName(HttpStatus status) {

@@ -1,6 +1,7 @@
 package com.teogarcia.springmonolith.modules.tasks;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -59,6 +60,48 @@ class TasksControllerTest {
           .andExpect(jsonPath("$.success").value(false))
           .andExpect(jsonPath("$.error").value("ValidationError"));
     }
+  }
+
+  @Test
+  void everyValidationFailureMapsFieldsToMessageLists() throws Exception {
+    String[][] cases = {
+      {"GET", "/api/v1/tasks?page=0", "", "page"},
+      {"GET", "/api/v1/tasks?status=nope", "", "status"},
+      {"POST", "/api/v1/tasks", "{\"title\":\"ok\",\"unexpected\":1}", "unexpected"},
+      {"POST", "/api/v1/tasks", "{\"title\":123}", "title"},
+      {"POST", "/api/v1/tasks", "[1]", "body"},
+      {"POST", "/api/v1/tasks", "{\"title\":\"ok\",\"status\":\"nope\"}", "status"},
+      {"PATCH", "/api/v1/tasks/any", "{\"title\":null}", "title"},
+    };
+    for (String[] c : cases) {
+      var request =
+          c[0].equals("GET")
+              ? get(c[1])
+              : (c[0].equals("POST") ? post(c[1]) : patch(c[1]))
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(c[2]);
+      mockMvc
+          .perform(request)
+          .andExpect(status().isUnprocessableContent())
+          .andExpect(jsonPath("$.error").value("ValidationError"))
+          .andExpect(jsonPath("$.errors.length()").value(1))
+          .andExpect(jsonPath("$.errors['" + c[3] + "'][0]").isString());
+    }
+  }
+
+  @Test
+  void openApiDescribesTheClientContract() throws Exception {
+    mockMvc
+        .perform(get("/openapi.json"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.schemas.TaskResponse.required.length()").value(7))
+        .andExpect(jsonPath("$.components.schemas.TaskResponse.properties.length()").value(7))
+        .andExpect(
+            jsonPath(
+                    "$.components.schemas.ErrorEnvelope.properties.errors.additionalProperties.type")
+                .value("array"))
+        .andExpect(
+            jsonPath("$.components.schemas.TaskSuccessEnvelope.required").value(hasItem("data")));
   }
 
   @Test
