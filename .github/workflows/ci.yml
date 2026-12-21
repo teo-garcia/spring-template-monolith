@@ -54,6 +54,18 @@ jobs:
           DATABASE_NAME: spring_monolith_test
           REDIS_HOST: localhost
           REDIS_PORT: 6379
+      - name: Print coverage total
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("target/site/jacoco/jacoco.xml").getroot()
+          parts = []
+          for kind, label in (("INSTRUCTION", "instructions"), ("BRANCH", "branches"), ("LINE", "lines")):
+              c = root.find(f"counter[@type='{kind}']")
+              covered, total = int(c.get("covered")), int(c.get("covered")) + int(c.get("missed"))
+              parts.append(f"{label} {100 * covered / total:.2f}% ({covered}/{total})")
+          print("Total coverage: " + ", ".join(parts))
+          PY
       - name: Build
         run: make build
       - name: Upload coverage
