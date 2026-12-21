@@ -92,12 +92,16 @@ Success envelope: `{success, statusCode, timestamp, path, method, data, meta{req
 Error envelope: `{success:false, statusCode, timestamp, path, method, message, error, errors, meta{requestId}}`
 Paginated: `{data, meta:{total, page, pageSize}}`
 
-Errors: invalid input is `422` (bad body fields, wrong JSON types, unknown fields,
-null characters, `page` below 1, `pageSize` outside 1-100, bad `status`); broken
-JSON is `400`; wrong content type is `415`; wrong method is `405`; unknown or
-malformed ids are `404`. Responses never contain SQL, driver, or stack-trace text;
-unexpected errors return a generic `500` and the detail stays in the logs.
-`PATCH` leaves omitted fields unchanged; `"description": null` clears it.
+Every `422` has `error: "ValidationError"` and `errors`, a map from each JSON field
+(or query parameter, or `body`) to a list of messages. Task ids are strings.
+
+Invalid input is `422` (bad body fields, wrong JSON types, unknown fields, null
+characters, `page` below 1, `pageSize` outside 1-100, bad `status`); broken JSON is
+`400`; wrong content type is `415`; wrong method is `405`; unknown or malformed ids
+are `404`. Responses never contain SQL, driver, or stack-trace text; unexpected
+errors return a generic `500` and the detail stays in the logs. `PATCH` leaves
+omitted fields unchanged; `"description": null` clears it, and `null` for any other
+field is `422`.
 
 Rate limiting keys on the socket address and ignores `X-Forwarded-For` unless
 `TRUST_PROXY_HOPS` is set. `1` (as in `docker-compose.prod.yml`) uses the entry the
