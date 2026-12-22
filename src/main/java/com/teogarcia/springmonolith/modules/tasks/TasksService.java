@@ -3,8 +3,6 @@ package com.teogarcia.springmonolith.modules.tasks;
 import java.time.Instant;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -20,7 +18,6 @@ import com.teogarcia.springmonolith.shared.exception.ResourceNotFoundException;
 @Service
 public class TasksService {
 
-  private static final Logger log = LoggerFactory.getLogger(TasksService.class);
   private final TaskRepository repository;
 
   public TasksService(TaskRepository repository) {
@@ -38,7 +35,6 @@ public class TasksService {
             req.status() != null ? req.status() : TaskStatus.PENDING,
             req.priority() != null ? req.priority() : 0);
     task = repository.saveAndFlush(task);
-    log.info("Created task {}", task.getId());
     return TaskResponse.from(task);
   }
 
@@ -75,7 +71,6 @@ public class TasksService {
     if (req.status() != null) task.setStatus(req.status());
     if (req.priority() != null) task.setPriority(req.priority());
     task = repository.saveAndFlush(task);
-    log.info("Updated task {}", id);
     return TaskResponse.from(task);
   }
 
@@ -88,6 +83,5 @@ public class TasksService {
     // Soft delete
     task.setDeletedAt(Instant.now());
     repository.save(task);
-    log.info("Soft-deleted task {}", id);
   }
 }

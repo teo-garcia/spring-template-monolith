@@ -8,8 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
@@ -40,8 +39,6 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
-  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ErrorEnvelope> handleValidation(
@@ -139,7 +136,7 @@ public class GlobalExceptionHandler {
     CannotCreateTransactionException.class
   })
   public ResponseEntity<ErrorEnvelope> handleUnavailable(Exception ex, HttpServletRequest request) {
-    log.error("Database unavailable: {}", ex.getMessage());
+    request.setAttribute("databaseFailure", true);
     return build(
         request,
         HttpStatus.SERVICE_UNAVAILABLE,
@@ -159,7 +156,6 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<ErrorEnvelope> handleConflict(
       DataIntegrityViolationException ex, HttpServletRequest request) {
-    log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
     return build(
         request,
         HttpStatus.CONFLICT,
@@ -186,9 +182,7 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ErrorEnvelope> handleUnknown(Exception ex, HttpServletRequest request) {
-    String requestId = (String) request.getAttribute(RequestIdFilter.ATTR);
-    log.error(
-        "Unhandled error [{}] {} {}", requestId, request.getMethod(), request.getRequestURI(), ex);
+    if (ex instanceof DataAccessException) request.setAttribute("databaseFailure", true);
     return build(
         request,
         HttpStatus.INTERNAL_SERVER_ERROR,
@@ -218,11 +212,6 @@ public class GlobalExceptionHandler {
             error,
             errors,
             meta);
-    if (status.is5xxServerError()) {
-      log.error("{} {} {} - {}", request.getMethod(), path, status.value(), message);
-    } else {
-      log.debug("{} {} {} - {}", request.getMethod(), path, status.value(), message);
-    }
     return ResponseEntity.status(status).body(body);
   }
 
