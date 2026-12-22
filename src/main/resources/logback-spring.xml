@@ -7,7 +7,7 @@
   <springProfile name="!production &amp; !prod">
     <appender name="CONSOLE_PLAIN" class="ch.qos.logback.core.ConsoleAppender">
       <encoder>
-        <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%thread] %logger{36} [%X{requestId:-}] - %msg%n</pattern>
+        <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%thread] %logger{36} [%X{request_id:-}] - %msg %kvp%n</pattern>
       </encoder>
     </appender>
     <logger name="com.teogarcia.springmonolith" level="${LOG_LEVEL:-INFO}"/>
@@ -19,13 +19,11 @@
   <springProfile name="production,prod">
     <appender name="CONSOLE_JSON" class="ch.qos.logback.core.ConsoleAppender">
       <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-        <includeMdcKeyName>requestId</includeMdcKeyName>
-        <includeMdcKeyName>method</includeMdcKeyName>
-        <includeMdcKeyName>route</includeMdcKeyName>
-        <includeMdcKeyName>status</includeMdcKeyName>
-        <includeMdcKeyName>duration_ms</includeMdcKeyName>
-        <includeMdcKeyName>trace_id</includeMdcKeyName>
-        <includeMdcKeyName>span_id</includeMdcKeyName>
+        <fieldNames>
+          <timestamp>timestamp</timestamp>
+          <message>msg</message>
+        </fieldNames>
+        <includeMdc>false</includeMdc>
         <customFields>{"service":"${serviceName}"}</customFields>
       </encoder>
     </appender>
@@ -35,6 +33,9 @@
     </root>
   </springProfile>
 
+  <!-- Driver messages can contain row values. The request filter records database failures. -->
+  <logger name="org.hibernate.orm.jdbc.error" level="OFF"/>
+  <logger name="org.hibernate.orm.jdbc.warn" level="OFF"/>
   <logger name="org.hibernate.SQL" level="WARN"/>
   <logger name="org.flywaydb" level="INFO"/>
 </configuration>

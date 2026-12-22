@@ -11,7 +11,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import com.teogarcia.springmonolith.shared.filter.RateLimitFilter;
 import com.teogarcia.springmonolith.shared.filter.RequestIdFilter;
 import com.teogarcia.springmonolith.shared.filter.SecurityHeadersFilter;
-import com.teogarcia.springmonolith.shared.interceptor.LoggingInterceptor;
 import com.teogarcia.springmonolith.shared.interceptor.MetricsInterceptor;
 import com.teogarcia.springmonolith.shared.interceptor.TransformInterceptor;
 
@@ -19,17 +18,14 @@ import com.teogarcia.springmonolith.shared.interceptor.TransformInterceptor;
 public class WebConfig implements WebMvcConfigurer {
 
   private final AppProperties props;
-  private final LoggingInterceptor loggingInterceptor;
   private final MetricsInterceptor metricsInterceptor;
   private final TransformInterceptor transformInterceptor;
 
   public WebConfig(
       AppProperties props,
-      LoggingInterceptor loggingInterceptor,
       MetricsInterceptor metricsInterceptor,
       TransformInterceptor transformInterceptor) {
     this.props = props;
-    this.loggingInterceptor = loggingInterceptor;
     this.metricsInterceptor = metricsInterceptor;
     this.transformInterceptor = transformInterceptor;
   }
@@ -48,7 +44,6 @@ public class WebConfig implements WebMvcConfigurer {
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
-    registry.addInterceptor(loggingInterceptor).order(1);
     registry.addInterceptor(metricsInterceptor).order(2);
     // TransformInterceptor is a ResponseBodyAdvice, not a HandlerInterceptor
   }
@@ -57,7 +52,8 @@ public class WebConfig implements WebMvcConfigurer {
   public FilterRegistrationBean<RequestIdFilter> requestIdFilter() {
     FilterRegistrationBean<RequestIdFilter> bean =
         new FilterRegistrationBean<>(new RequestIdFilter());
-    bean.setOrder(Ordered.HIGHEST_PRECEDENCE);
+    // Run inside the HTTP observation so the server span is active at completion.
+    bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
     bean.addUrlPatterns("/*");
     return bean;
   }
@@ -66,7 +62,7 @@ public class WebConfig implements WebMvcConfigurer {
   public FilterRegistrationBean<SecurityHeadersFilter> securityHeadersFilter() {
     FilterRegistrationBean<SecurityHeadersFilter> bean =
         new FilterRegistrationBean<>(new SecurityHeadersFilter());
-    bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+    bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 3);
     bean.addUrlPatterns("/*");
     return bean;
   }
@@ -75,7 +71,7 @@ public class WebConfig implements WebMvcConfigurer {
   public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(
       RateLimitFilter filter) {
     FilterRegistrationBean<RateLimitFilter> bean = new FilterRegistrationBean<>(filter);
-    bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+    bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 4);
     bean.addUrlPatterns("/api/*");
     return bean;
   }

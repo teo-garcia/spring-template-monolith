@@ -14,8 +14,8 @@
     </module>
   </module>
   <module name="RegexpSingleline">
-    <property name="format" value="System\.out\.println"/>
-    <property name="message" value="Use logger instead of System.out"/>
+    <property name="format" value="System\s*\.\s*(out|err)\b|\.\s*printStackTrace\s*\("/>
+    <property name="message" value="Use a configured logger for diagnostics"/>
     <property name="severity" value="error"/>
   </module>
 </module>
