@@ -9,7 +9,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white)](https://spring.io)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791?logo=postgresql&logoColor=white)](https://postgresql.org)
 
-Part of the [@teo-garcia/templates](https://github.com/teo-garcia/templates) ecosystem
+Part of the [@teo-garcia/stack](https://github.com/teo-garcia/stack) ecosystem
 
 </div>
 
@@ -175,4 +175,4 @@ both versions.
 3. Trim `Tasks` sample domain or replace with your bounded context.
 4. Review `V1__create_tasks.sql`, add versioned SQL migrations, and apply them with
    `make db-migrate`.
-5. Configure secrets per `GOVERNANCE.md` (env-only, no bake into image).
+5. Pass secrets through environment variables at runtime. Keep them out of the image.
