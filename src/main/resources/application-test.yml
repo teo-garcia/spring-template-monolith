@@ -22,7 +22,7 @@ app:
   cors-enabled: false
   throttle-limit: 1000
   metrics-enabled: true
-  docs-enabled: true
+  docs-enabled: ${DOCS_ENABLED:true}
 
 management:
   opentelemetry:

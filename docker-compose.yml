@@ -66,6 +66,8 @@ services:
       DATABASE_USER: ${DATABASE_USER:-postgres}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
       DATABASE_NAME: ${DATABASE_NAME:-spring_monolith}
+      DOCS_ENABLED: ${DOCS_ENABLED:-true}
+      OPENAPI_SERVER_URL: ${OPENAPI_SERVER_URL:-/}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}

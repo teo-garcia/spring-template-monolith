@@ -56,6 +56,7 @@ public class TransformInterceptor implements ResponseBodyAdvice<Object> {
         || path.startsWith("/health")
         || path.startsWith("/docs")
         || path.equals("/openapi.json")
+        || path.equals("/openapi.json/swagger-config")
         || path.startsWith("/v3/api-docs")
         || path.startsWith("/swagger-ui")
         || path.startsWith("/actuator")) {

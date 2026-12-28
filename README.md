@@ -49,12 +49,19 @@ make db-deploy
 make dev
 ```
 
-The app starts on `http://localhost:3000`. API docs at `/docs` when `DOCS_ENABLED=true`.
-OpenAPI JSON at `/openapi.json`.
+The app starts on `http://localhost:3000`. `make dev` and development Compose
+enable Swagger UI at `/docs` and the schema at `/openapi.json` by default.
+Open **Tasks**, expand **POST /api/v1/tasks**, and select **Try it out** to submit
+the example. To see the validation response, change the title to spaces and submit again.
+Swagger sends requests to the current origin by default. Set `OPENAPI_SERVER_URL`
+to override the API base URL.
 
 Use `PORT` for direct runs and development Compose. With
 `docker-compose.prod.yml` layered over `docker-compose.yml`, nginx publishes
 `HTTP_PORT` (default 8080) and forwards to `app:3000` regardless of `PORT`.
+Use a production environment file for deployment. The UI and schema default to
+disabled in production. Set `DOCS_ENABLED=true` there only when you intend to
+expose both routes.
 
 ---
 

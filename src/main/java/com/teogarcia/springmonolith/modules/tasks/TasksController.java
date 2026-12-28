@@ -23,6 +23,7 @@ import com.teogarcia.springmonolith.shared.openapi.ApiEnvelopeSchemas.TaskSucces
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -79,21 +80,85 @@ public class TasksController {
   }
 
   @PostMapping
-  @Operation(summary = "Create task")
+  @Operation(
+      summary = "Create task",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              required = true,
+              content =
+                  @Content(
+                      mediaType = MediaType.APPLICATION_JSON_VALUE,
+                      schema = @Schema(implementation = CreateTaskRequest.class),
+                      examples =
+                          @ExampleObject(
+                              name = "task",
+                              value =
+                                  """
+                                  {
+                                    "title": "Plan the release",
+                                    "description": "Review the checklist",
+                                    "priority": 3,
+                                    "status": "PENDING"
+                                  }
+                                  """))))
   @ApiResponse(
       responseCode = "201",
       description = "Task created",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
-              schema = @Schema(implementation = TaskSuccessEnvelope.class)))
+              schema = @Schema(implementation = TaskSuccessEnvelope.class),
+              examples =
+                  @ExampleObject(
+                      name = "created",
+                      value =
+                          """
+                          {
+                            "success": true,
+                            "statusCode": 201,
+                            "timestamp": "2026-12-28T15:00:00.006Z",
+                            "path": "/api/v1/tasks",
+                            "method": "POST",
+                            "data": {
+                              "id": "93ec9d1edc8d48eb",
+                              "title": "Plan the release",
+                              "description": "Review the checklist",
+                              "priority": 3,
+                              "status": "PENDING",
+                              "createdAt": "2026-12-28T15:00:00Z",
+                              "updatedAt": "2026-12-28T15:00:00Z"
+                            },
+                            "meta": {
+                              "requestId": "48249e48-654e-4b57-98db-582848205fc8",
+                              "version": "1",
+                              "duration": 6
+                            }
+                          }
+                          """)))
   @ApiResponse(
       responseCode = "422",
       description = "Validation failed",
       content =
           @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
-              schema = @Schema(implementation = ErrorEnvelope.class)))
+              schema = @Schema(implementation = ErrorEnvelope.class),
+              examples =
+                  @ExampleObject(
+                      name = "blankTitle",
+                      value =
+                          """
+                          {
+                            "success": false,
+                            "statusCode": 422,
+                            "timestamp": "2026-12-28T15:00:01Z",
+                            "path": "/api/v1/tasks",
+                            "method": "POST",
+                            "message": "Validation failed",
+                            "error": "ValidationError",
+                            "errors": {"title": ["must not be blank"]},
+                            "meta": {"requestId": "4e4b21a8-7af6-4bd8-91c4-a74e0f886d46"}
+                          }
+                          """)))
   public ResponseEntity<TaskResponse> create(@Valid @RequestBody CreateTaskRequest req) {
     TaskResponse created = service.create(req);
     return ResponseEntity.status(HttpStatus.CREATED).body(created);
