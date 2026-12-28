@@ -33,7 +33,9 @@ services:
     environment:
       APP_ENV: production
       SPRING_PROFILES_ACTIVE: production
-      PORT: ${PORT:-3000}
+      PORT: "3000"
+      DOCS_ENABLED: ${DOCS_ENABLED:-false}
+      OPENAPI_SERVER_URL: ${OPENAPI_SERVER_URL:-/}
       DATABASE_URL: jdbc:postgresql://db:5432/${DATABASE_NAME:-spring_monolith}
       REDIS_HOST: redis
       TRUST_PROXY_HOPS: 1

@@ -61,8 +61,8 @@ app:
   api-prefix: ${API_PREFIX:/api/v1}
   version: ${API_VERSION:1}
   shutdown-timeout: ${SHUTDOWN_TIMEOUT:10s}
-  docs-enabled: ${DOCS_ENABLED:true}
-  openapi-server-url: ${OPENAPI_SERVER_URL:http://localhost:${PORT:3000}}
+  docs-enabled: ${DOCS_ENABLED:false}
+  openapi-server-url: ${OPENAPI_SERVER_URL:/}
   cors-enabled: ${CORS_ENABLED:true}
   cors-origin: ${CORS_ORIGIN:http://localhost:3000}
   throttle-ttl: ${THROTTLE_TTL:60}
@@ -102,12 +102,14 @@ management:
 
 springdoc:
   api-docs:
-    enabled: ${DOCS_ENABLED:true}
+    enabled: ${app.docs-enabled}
     path: /openapi.json
   swagger-ui:
-    enabled: ${DOCS_ENABLED:true}
+    enabled: ${app.docs-enabled}
     path: /docs
     operationsSorter: method
+    disable-swagger-default-url: true
+    validator-url: ""
 
 logging:
   level:

@@ -49,8 +49,19 @@ make db-deploy
 make dev
 ```
 
-The app starts on `http://localhost:3000`. API docs at `/docs` when `DOCS_ENABLED=true`.
-OpenAPI JSON at `/openapi.json`.
+The app starts on `http://localhost:3000`. `make dev` and development Compose
+enable Swagger UI at `/docs` and the schema at `/openapi.json` by default.
+Open **Tasks**, expand **POST /api/v1/tasks**, and select **Try it out** to submit
+the example. To see the validation response, change the title to spaces and submit again.
+Swagger sends requests to the current origin by default. Set `OPENAPI_SERVER_URL`
+to override the API base URL.
+
+Use `PORT` for direct runs and development Compose. With
+`docker-compose.prod.yml` layered over `docker-compose.yml`, nginx publishes
+`HTTP_PORT` (default 8080) and forwards to `app:3000` regardless of `PORT`.
+Use a production environment file for deployment. The UI and schema default to
+disabled in production. Set `DOCS_ENABLED=true` there only when you intend to
+expose both routes.
 
 ---
 
@@ -138,8 +149,8 @@ service revision.
 
 ## Environment
 
-See `.env.example`. `make dev`, `make start`, and database commands load it
-automatically. Application settings are validated at boot through
+Copy `.env.example` to `.env`. `make dev`, `make start`, and database commands
+load `.env` automatically. Application settings are validated at boot through
 `@ConfigurationProperties`; datasource settings fail fast when the connection
 pool starts. `DATABASE_URL` is the canonical database address.
 
@@ -170,8 +181,13 @@ both versions.
 
 ## After creating from this template
 
-1. Rename `com.teogarcia.springmonolith` package and `spring-template-monolith` artifact.
-2. Update `APP_NAME`, `OTEL_SERVICE_NAME`, and `DATABASE_NAME` in `.env.example`.
+1. Rename the `com.teogarcia.springmonolith` package in source, tests and
+   logging configuration. Update the migration command above to match.
+   Rename the `spring-template-monolith` artifact in `pom.xml`.
+2. Set `APP_NAME` and a nonempty `OTEL_SERVICE_NAME` in `.env.example` and
+   your local `.env` if you already copied it. Choose a fresh database and
+   set both `DATABASE_NAME` (Compose) and the database name at the end of
+   `DATABASE_URL` (local Spring and Flyway) to match.
 3. Trim `Tasks` sample domain or replace with your bounded context.
 4. Review `V1__create_tasks.sql`, add versioned SQL migrations, and apply them with
    `make db-migrate`.

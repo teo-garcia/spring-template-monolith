@@ -36,9 +36,28 @@ class TasksControllerTest {
 
   @Test
   void operationalEndpointsExposeRealDocumentsAndMetrics() throws Exception {
+    String ui =
+        mockMvc
+            .perform(get("/docs"))
+            .andExpect(status().is3xxRedirection())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    mockMvc
+        .perform(get(ui))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Swagger UI")))
+        .andExpect(header().string("Content-Security-Policy", containsString("style-src 'self'")));
+    mockMvc
+        .perform(get("/openapi.json/swagger-config"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.validatorUrl").value(""))
+        .andExpect(jsonPath("$.url").value("/openapi.json"));
+
     mockMvc
         .perform(get("/openapi.json"))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.servers[0].url").value("/"))
         .andExpect(jsonPath("$.openapi").exists())
         .andExpect(jsonPath("$.paths['/api/v1/tasks']").exists())
         .andExpect(jsonPath("$.paths['/api/v1/tasks'].post.responses['201']").exists())
@@ -49,6 +68,46 @@ class TasksControllerTest {
         .perform(get("/metrics"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("# HELP")));
+  }
+
+  @Test
+  void createTaskExamplesMatchTheHttpContract() throws Exception {
+    String spec =
+        mockMvc
+            .perform(get("/openapi.json"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String operation = "$.paths['/api/v1/tasks'].post";
+    var mapper = new tools.jackson.databind.json.JsonMapper();
+    Object example =
+        JsonPath.read(
+            spec, operation + ".requestBody.content['application/json'].examples.task.value");
+    String request = mapper.writeValueAsString(example);
+    mockMvc
+        .perform(post("/api/v1/tasks").contentType(MediaType.APPLICATION_JSON).content(request))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.title").value("Plan the release"))
+        .andExpect(jsonPath("$.data.status").value("PENDING"));
+
+    String created =
+        operation + ".responses['201'].content['application/json'].examples.created.value";
+    org.junit.jupiter.api.Assertions.assertEquals(
+        example, JsonPath.read(spec, created + ".data['title','description','priority','status']"));
+
+    String validation =
+        operation + ".responses['422'].content['application/json'].examples.blankTitle.value";
+    String message = JsonPath.read(spec, validation + ".errors.title[0]");
+    mockMvc
+        .perform(
+            post("/api/v1/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"  \"}"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.message").value("Validation failed"))
+        .andExpect(jsonPath("$.error").value("ValidationError"))
+        .andExpect(jsonPath("$.errors.title[0]").value(message));
   }
 
   @Test

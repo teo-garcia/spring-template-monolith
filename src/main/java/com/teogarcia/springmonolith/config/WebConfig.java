@@ -4,6 +4,9 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -13,6 +16,9 @@ import com.teogarcia.springmonolith.shared.filter.RequestIdFilter;
 import com.teogarcia.springmonolith.shared.filter.SecurityHeadersFilter;
 import com.teogarcia.springmonolith.shared.interceptor.MetricsInterceptor;
 import com.teogarcia.springmonolith.shared.interceptor.TransformInterceptor;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -45,7 +51,17 @@ public class WebConfig implements WebMvcConfigurer {
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
     registry.addInterceptor(metricsInterceptor).order(2);
-    // TransformInterceptor is a ResponseBodyAdvice, not a HandlerInterceptor
+    // Serve Swagger UI through springdoc so its local configuration and docs toggle apply.
+    registry
+        .addInterceptor(
+            new HandlerInterceptor() {
+              @Override
+              public boolean preHandle(
+                  HttpServletRequest request, HttpServletResponse response, Object handler) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Resource not found");
+              }
+            })
+        .addPathPatterns("/webjars/swagger-ui/**");
   }
 
   @Bean
@@ -61,7 +77,7 @@ public class WebConfig implements WebMvcConfigurer {
   @Bean
   public FilterRegistrationBean<SecurityHeadersFilter> securityHeadersFilter() {
     FilterRegistrationBean<SecurityHeadersFilter> bean =
-        new FilterRegistrationBean<>(new SecurityHeadersFilter());
+        new FilterRegistrationBean<>(new SecurityHeadersFilter(props));
     bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 3);
     bean.addUrlPatterns("/*");
     return bean;

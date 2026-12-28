@@ -56,6 +56,8 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: development
+      APP_NAME:
+      OTEL_SERVICE_NAME:
       SPRING_PROFILES_ACTIVE: development
       API_PREFIX: /api/v1
       DATABASE_URL: jdbc:postgresql://db:5432/${DATABASE_NAME:-spring_monolith}
@@ -64,6 +66,8 @@ services:
       DATABASE_USER: ${DATABASE_USER:-postgres}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
       DATABASE_NAME: ${DATABASE_NAME:-spring_monolith}
+      DOCS_ENABLED: ${DOCS_ENABLED:-true}
+      OPENAPI_SERVER_URL: ${OPENAPI_SERVER_URL:-/}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
@@ -80,7 +84,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "sh", "-c", "wget -qO- http://localhost:${PORT:-3000}/health/live | grep -q ok || exit 1"]
+      test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:$${PORT}/health/live | grep -q ok || exit 1"]
       interval: 30s
       timeout: 3s
       retries: 3

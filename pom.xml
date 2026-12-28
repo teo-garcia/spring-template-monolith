@@ -20,6 +20,10 @@
 
     <properties>
         <java.version>25</java.version>
+        <!-- Temporary security updates. Recheck the managed versions on the next Boot update. -->
+        <tomcat.version>11.0.30</tomcat.version>
+        <jackson-2-bom.version>2.21.9</jackson-2-bom.version>
+        <jackson-bom.version>3.1.9</jackson-bom.version>
         <java.minimum.version>25.0.4</java.minimum.version>
         <springdoc.version>3.0.3</springdoc.version>
         <logstash.version>8.0</logstash.version>

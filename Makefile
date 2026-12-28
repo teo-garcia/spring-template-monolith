@@ -4,7 +4,7 @@ ENV_FILE ?= .env
 RUN_WITH_ENV = set -e; set -a; [ ! -f "$(ENV_FILE)" ] || . "./$(ENV_FILE)"; set +a;
 
 dev:
-	@$(RUN_WITH_ENV) exec ./mvnw -q spring-boot:run
+	@$(RUN_WITH_ENV) DOCS_ENABLED=$${DOCS_ENABLED:-true} exec ./mvnw -q spring-boot:run
 
 build:
 	./mvnw -B package -DskipTests
